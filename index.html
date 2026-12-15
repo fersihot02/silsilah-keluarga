@@ -6,7 +6,7 @@
 <title>Silsilah Keluarga</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:wght@500;700&family=Instrument+Sans:wght@400;600&display=swap">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1F6F5C"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js"></script>
 <style>
 :root{--bg:#EDF1EE;--surface:#FBFCFB;--ink:#1B2A25;--mute:#5C6C66;--line:#8FA39B;--accent:#1F6F5C;--onacc:#fff;--male:#3B6EA8;--female:#B4466B;--field:#fff;--danger:#B23A3A;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -67,6 +67,8 @@ body[data-s="out"] main,body[data-s="out"] .tools,body[data-s="out"] #who{displa
 .ring .ct{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:120px;text-align:center;font:700 15px/1.25 Literata,Georgia,serif}
 .ring .it{position:absolute;transform:translate(-50%,-50%);padding:7px 11px;border-radius:999px;font-size:13px;white-space:nowrap;background:var(--surface);border-color:var(--accent)}
 .it.dng{color:var(--danger);border-color:var(--danger)}
+.dt{display:flex;gap:6px}.dt input:first-child{flex:1}.dt .cal{width:46px;flex:none;padding:6px;cursor:pointer}
+.cal::-webkit-datetime-edit{display:none}
 </style>
 </head>
 <body data-s="out">
@@ -92,7 +94,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const CW=104,CH=100,GAP=18,HG=16,VG=52;
 let D={people:[]},sel=null,mode='view',draft={},zoom=1,confirmDel=false;
 
-const CFG={url:'https://yibnjcdznuzrguitnjgo.supabase.co',key:'sb_publishable_aql7X0phH1BQwoqQGtNNtQ_xIyWZKZs'};
+const CFG={url:'ISI_SUPABASE_URL',key:'ISI_ANON_KEY'};
 const sb=/^https:/.test(CFG.url)?supabase.createClient(CFG.url,CFG.key):null;
 let meId=null,role='member';
 const isAdmin=()=>role==='admin';
@@ -109,7 +111,14 @@ const get=id=>D.people.find(p=>p.id===id);
 const sp=p=>(p.spouse&&get(p.spouse))||D.people.find(o=>o.spouse===p.id)||null;
 const hasPar=p=>(p.parents||[]).some(get);
 const uid=()=>'p'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const years=p=>p.birth||p.death?(p.birth||'?')+(p.death?' – '+p.death:''):'';
+const yr=v=>(v||'').slice(0,4);
+const toDMY=v=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v||'');return m?`${m[3]}/${m[2]}/${m[1]}`:(v||'')};
+const toISO=v=>{v=(v||'').trim();if(!v)return '';if(/^\d{4}$/.test(v))return v;const m=/^(\d{2})\/(\d{2})\/(\d{4})$/.exec(v);if(!m)return null;const d=new Date(+m[3],+m[2]-1,+m[1]);return d.getFullYear()===+m[3]&&d.getMonth()===+m[2]-1&&d.getDate()===+m[1]?`${m[3]}-${m[2]}-${m[1]}`:null};
+const maskDate=v=>{const d=v.replace(/\D/g,'').slice(0,8);return d.length>4?d.slice(0,2)+'/'+d.slice(2,4)+'/'+d.slice(4):d.length>2?d.slice(0,2)+'/'+d.slice(2):d};
+const title=s=>s.toLowerCase().replace(/(^|[\s\-.(])(\p{L})/gu,(m,a,b)=>a+b.toUpperCase());
+function bindFmt(id,fn){const e=$('#'+id);e.addEventListener('input',()=>{const p=e.selectionStart,end=p>=e.value.length,v=fn(e.value);if(v!==e.value){e.value=v;try{const q=end?v.length:p;e.setSelectionRange(q,q)}catch(_){}}})}
+const years=p=>p.birth||p.death?(yr(p.birth)||'?')+(p.death?' – '+yr(p.death):''):'';
+const dates=p=>p.birth||p.death?(toDMY(p.birth)||'?')+(p.death?' – '+toDMY(p.death):''):'';
 const uw=u=>u.length*CW+(u.length-1)*GAP;
 
 function build(p,depth,seen){
@@ -187,13 +196,19 @@ function renderPanel(){
   el.innerHTML=`<h2>${me?'Ubah data':draft.childOf?'Tambah orang tua':(isAdmin()?'Orang baru':'Ajukan anggota baru')}</h2>${draft.childOf?`<p class="hint">Menjadi orang tua dari ${esc((get(draft.childOf)||{}).name)}.</p>`:''}${!isAdmin()&&!me?'<p class="hint">Pengajuan akan tampil sebagai kartu putus-putus sampai disetujui admin.</p>':''}
   <label for="f-name">Nama lengkap</label><input id="f-name" value="${esc(draft.name)}" autocomplete="off">
   <label for="f-g">Jenis kelamin</label><select id="f-g"><option value="L"${draft.gender!=='P'?' selected':''}>Laki-laki</option><option value="P"${draft.gender==='P'?' selected':''}>Perempuan</option></select>
-  <div class="row"><div><label for="f-b">Tahun lahir</label><input id="f-b" inputmode="numeric" value="${esc(draft.birth)}"></div><div><label for="f-d">Tahun wafat</label><input id="f-d" inputmode="numeric" value="${esc(draft.death)}"></div></div>
+  <label for="f-b">Tanggal lahir</label><div class="dt"><input id="f-b" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" value="${esc(toDMY(draft.birth))}"><input type="date" class="cal" id="c-b" aria-label="Pilih tanggal lahir dari kalender" value="${/^\d{4}-/.test(draft.birth||'')?draft.birth:''}"></div>
+  <label for="f-d">Tanggal wafat (kosongkan jika masih hidup)</label><div class="dt"><input id="f-d" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" value="${esc(toDMY(draft.death))}"><input type="date" class="cal" id="c-d" aria-label="Pilih tanggal wafat dari kalender" value="${/^\d{4}-/.test(draft.death||'')?draft.death:''}"></div>
   <label for="f-parent">Orang tua (pilih salah satu, pasangannya ikut)</label><select id="f-parent">${popt}</select>
   <label for="f-spouse">Pasangan</label><select id="f-spouse">${sopt}</select>
   <label for="f-note">Catatan</label><input id="f-note" value="${esc(draft.note)}">
   <div class="msg" id="err"></div>
   <div class="acts"><button class="pri" id="save">${isAdmin()?'Simpan':'Kirim pengajuan'}</button><button id="cancel">Batal</button></div>`;
   $('#save').onclick=saveForm;
+  bindFmt('f-name',title);bindFmt('f-note',title);bindFmt('f-b',maskDate);bindFmt('f-d',maskDate);
+  for(const k of ['b','d']){
+   $('#c-'+k).onchange=e=>{$('#f-'+k).value=toDMY(e.target.value)};
+   $('#f-'+k).addEventListener('input',()=>{const i=toISO($('#f-'+k).value);$('#c-'+k).value=i&&i.length===10?i:''});
+  }
   $('#cancel').onclick=()=>{mode='view';renderPanel()};
   $('#f-name').focus();
   return;
@@ -205,7 +220,7 @@ function renderPanel(){
   el.querySelectorAll('.pl').forEach(b=>b.onclick=()=>{sel=b.dataset.id;render()});
   $('#add2').onclick=()=>openForm({});return}
  const r=relation(p),s=sp(p),pending=p.status==='pending',mine=p.submitted_by===meId,ad=isAdmin();
- el.innerHTML=`<h2>${esc(p.name)}</h2><div class="sub">${p.gender==='P'?'Perempuan':'Laki-laki'}${years(p)?' · '+esc(years(p)):''}${pending?' · menunggu verifikasi':''}</div>
+ el.innerHTML=`<h2>${esc(p.name)}</h2><div class="sub">${p.gender==='P'?'Perempuan':'Laki-laki'}${dates(p)?' · '+esc(dates(p)):''}${pending?' · menunggu verifikasi':''}</div>
  <ul class="meta">${r.par.length?`<li><strong>Orang tua:</strong> ${r.par.map(esc).join(' & ')}</li>`:''}${s?`<li><strong>Pasangan:</strong> ${esc(s.name)}</li>`:''}${r.kids.length?`<li><strong>Anak:</strong> ${r.kids.map(esc).join(', ')}</li>`:''}${p.note?`<li><strong>Catatan:</strong> ${esc(p.note)}</li>`:''}</ul>
  <div class="acts">${ad&&pending?'<button class="pri" id="ok">Setujui</button>':''}<button class="${ad&&pending?'':'pri'}" id="kid">${ad?'Tambah anak':'Ajukan anak'}</button>${s?'':`<button id="mate">${ad?'Tambah pasangan':'Ajukan pasangan'}</button>`}${ad?'<button id="edit">Ubah</button>':''}${ad||(pending&&mine)?`<button id="del" class="danger">${confirmDel?'Yakin?':(ad&&pending?'Tolak':pending?'Batalkan':'Hapus')}</button>`:''}${confirmDel?'<button id="no">Batal</button>':''}</div><div class="msg" id="err"></div>`;
  $('#kid').onclick=()=>openForm({parent:p.id});
@@ -217,11 +232,12 @@ function renderPanel(){
 }
 function openForm(d){draft=d;mode='form';confirmDel=false;renderPanel()}
 async function saveForm(){
- const name=$('#f-name').value.trim();
+ const name=title($('#f-name').value.trim());
  if(!name){$('#err').textContent='Nama wajib diisi.';return}
- for(const v of [$('#f-b').value,$('#f-d').value])if(v.trim()&&!/^\d{3,4}$/.test(v.trim())){$('#err').textContent='Tahun ditulis 4 angka, misalnya 1958.';return}
+const bi=toISO($('#f-b').value),di=toISO($('#f-d').value);
+ if(bi===null||di===null){$('#err').textContent='Tanggal ditulis dd/mm/yyyy, misalnya 25/12/1958, atau pilih lewat ikon kalender.';return}
  const par=get($('#f-parent').value),ns=$('#f-spouse').value||null,old=draft.id?get(draft.id):null;
- const row={id:draft.id||crypto.randomUUID(),name,gender:$('#f-g').value,birth:$('#f-b').value.trim(),death:$('#f-d').value.trim(),note:$('#f-note').value.trim(),parents:par?[par.id].concat(sp(par)?[sp(par).id]:[]):[],spouse:ns};
+ const row={id:draft.id||crypto.randomUUID(),name,gender:$('#f-g').value,birth:bi,death:di,note:title($('#f-note').value.trim()),parents:par?[par.id].concat(sp(par)?[sp(par).id]:[]):[],spouse:ns};
  $('#save').disabled=true;
  let q;
  if(isAdmin()){
