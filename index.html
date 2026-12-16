@@ -160,7 +160,7 @@ function drawTree(){
    const o=sp(p);const extra=o&&!n.u.includes(o)?'<small>♥ '+esc(o.name)+'</small>':'';
    cards+=`<button class="card ${p.gender==='P'?'P':'L'}${p.id===sel?' sel':''}${p.status==='pending'?' pend':''}" data-id="${p.id}" style="left:${n.left+i*(CW+GAP)}px;top:${y}px"><span class="av">${esc(ini(p.name))}</span><b>${esc(p.name)}</b><small>${esc(years(p)||'—')}</small>${extra}</button>`;
   });
-  if(n.u.length===2)lines+=`<path d="M${n.left+CW} ${y+28}H${n.left+CW+GAP}" /><circle cx="${n.left+CW+GAP/2}" cy="${y+28}" r="5" fill="var(--surface)"/>`;
+  if(n.u.length===2)lines+=`<path d="M${n.left+CW/2+28} ${y+28}H${n.left+CW+GAP+CW/2-28}" /><circle cx="${n.left+CW+GAP/2}" cy="${y+28}" r="5" fill="var(--surface)"/>`;
   if(n.ch.length){
    const sy=n.u.length===2?y+28:y+CH,ym=y+CH+VG/2,cy=y+CH+VG;
    lines+=`<path d="M${n.cx} ${sy}V${ym}"/>`;
