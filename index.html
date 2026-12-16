@@ -94,7 +94,7 @@ const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;'
 const CW=104,CH=100,GAP=18,HG=16,VG=52;
 let D={people:[]},sel=null,mode='view',draft={},zoom=1,confirmDel=false;
 
-const CFG={url:'ISI_SUPABASE_URL',key:'ISI_ANON_KEY'};
+const CFG={url:'https://yibnjcdznuzrguitnjgo.supabase.co',key:'sb_publishable_aql7X0phH1BQwoqQGtNNtQ_xIyWZKZs'};
 const sb=/^https:/.test(CFG.url)?supabase.createClient(CFG.url,CFG.key):null;
 let meId=null,role='member';
 const isAdmin=()=>role==='admin';
