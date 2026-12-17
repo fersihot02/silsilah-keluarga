@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Silsilah Keluarga</title>
+<title>Tarombo</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Literata:wght@500;700&family=Instrument+Sans:wght@400;600&display=swap">
 <link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1F6F5C"><link rel="icon" href="icon-192.png"><link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.0/dist/umd/supabase.min.js"></script>
@@ -70,11 +70,20 @@ body[data-s="out"] main,body[data-s="out"] .tools,body[data-s="out"] #who{displa
 .it.dng{color:var(--danger);border-color:var(--danger)}
 .dt{display:flex;gap:6px}.dt input:first-child{flex:1}.dt .cal{width:46px;flex:none;padding:6px;cursor:pointer}
 .cal::-webkit-datetime-edit{display:none}
+.card{width:124px;height:124px}
+.card b{display:block;overflow:visible;-webkit-line-clamp:unset;overflow-wrap:anywhere}
+.card small{white-space:normal}
+aside{padding:14px}aside label{margin:8px 0 3px}aside input,aside select{padding:6px 9px}
+aside .acts:has(#save){position:sticky;bottom:0;background:var(--surface);padding:10px 0;margin-top:10px}
+@media (min-width:821px){main{grid-template-columns:1fr 290px}}
+.pw{display:flex;gap:6px}.pw input{flex:1}
+.fab{left:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;align-items:center}
+.fab span{min-width:44px;text-align:center;font-size:13px}.fab select{width:auto}
 </style>
 </head>
 <body data-s="out">
 <header>
-<div style="flex:1 1 220px"><h1>Silsilah Keluarga</h1><div class="sub" id="stat"></div></div>
+<div style="flex:1 1 220px"><h1>Tarombo</h1><div class="sub" id="stat"></div></div>
 <div class="tools">
 <button id="zo" aria-label="Perkecil">−</button><button id="zi" aria-label="Perbesar">+</button>
 <span class="sub" id="who"></span><button class="pri" id="add">Tambah orang</button><button id="out" hidden>Keluar</button>
@@ -85,14 +94,14 @@ body[data-s="out"] main,body[data-s="out"] .tools,body[data-s="out"] #who{displa
 <main>
 <div id="wrap"><div id="scroll"><div id="stage"></div></div>
 <div class="filt"><input id="q" placeholder="Cari nama" aria-label="Cari nama"><select id="fu" aria-label="Generasi ke atas"><option value="0">Ke atas: semua</option><option value="1">Ke atas: 1</option><option value="2">Ke atas: 2</option><option value="3">Ke atas: 3</option><option value="4">Ke atas: 4</option></select><select id="fd" aria-label="Generasi ke bawah"><option value="0">Ke bawah: semua</option><option value="1">Ke bawah: 1</option><option value="2">Ke bawah: 2</option><option value="3">Ke bawah: 3</option></select></div>
-<div class="fab"><button id="ctr" class="pri">Pusatkan</button></div>
+<div class="fab"><button id="zminus" aria-label="Perkecil">−</button><span id="zp">100%</span><button id="zplus" aria-label="Perbesar">+</button><button id="ctr" class="pri">Pusatkan</button><select id="ex" aria-label="Ekspor pohon"><option value="">Ekspor…</option><option value="jpg">Gambar JPG</option><option value="pdf">Dokumen PDF</option></select></div>
 <div id="radial" hidden></div></div>
 <aside id="panel"></aside>
 </main>
 <script>
 const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const CW=104,CH=100,GAP=18,HG=16,VG=52;
+const CW=124,CH=124,GAP=18,HG=16,VG=52;
 let D={people:[]},sel=null,mode='view',draft={},zoom=1,confirmDel=false;
 
 const CFG={url:'https://yibnjcdznuzrguitnjgo.supabase.co',key:'sb_publishable_aql7X0phH1BQwoqQGtNNtQ_xIyWZKZs'};
@@ -297,14 +306,79 @@ $('#fd').onchange=e=>{down=+e.target.value;renderTree();center()};
 $('#ctr').onclick=center;
 $('#q').addEventListener('change',()=>{const v=$('#q').value.trim().toLowerCase();if(!v)return;const p=D.people.find(x=>x.name.toLowerCase().includes(v));if(!p){top_('Nama tidak ditemukan.');return}top_('');sel=p.id;render();center()});
 $('#add').onclick=()=>openForm({});
-$('#zi').onclick=()=>{zoom=Math.min(1.6,zoom+0.15);renderTree()};
-$('#zo').onclick=()=>{zoom=Math.max(0.35,zoom-0.15);renderTree()};
+function setZoom(z){zoom=Math.min(2.5,Math.max(0.2,z));const st=$('#stage'),W=parseFloat(st.style.width)||0,H=parseFloat(st.style.height)||0;st.style.transform=`scale(${zoom})`;st.style.marginRight=zoom<1?W*(zoom-1)+'px':'0';st.style.marginBottom=zoom<1?H*(zoom-1)+'px':'0';$('#zp').textContent=Math.round(zoom*100)+'%'}
+for(const [id,d] of [['zi',.15],['zplus',.15],['zo',-.15],['zminus',-.15]])$('#'+id).onclick=()=>setZoom(zoom+d);
+$('#scroll').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*(e.deltaY<0?1.1:0.9))},{passive:false});
+let pd=0;
+$('#scroll').addEventListener('touchmove',e=>{if(e.touches.length!==2)return;const t=e.touches,d=Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);if(pd){e.preventDefault();setZoom(zoom*d/pd)}pd=d},{passive:false});
+$('#scroll').addEventListener('touchend',()=>{pd=0});
+
+function wrapText(g,t,w){const o=[];let l='';for(const x of t.split(/\s+/)){const m=l?l+' '+x:x;if(g.measureText(m).width>w&&l){o.push(l);l=x}else l=m}if(l)o.push(l);return o}
+function exportCanvas(){
+ const st=$('#stage'),W=parseFloat(st.style.width),H=parseFloat(st.style.height),pad=40,top=56,TW=W+pad*2,TH=H+pad*2+top;
+ const s=Math.min(3,14000/Math.max(TW,TH),Math.sqrt(1.4e8/(TW*TH)));
+ const c=document.createElement('canvas');c.width=Math.ceil(TW*s);c.height=Math.ceil(TH*s);
+ const g=c.getContext('2d');g.scale(s,s);g.fillStyle='#fff';g.fillRect(0,0,TW,TH);
+ g.fillStyle='#1B2A25';g.font='700 22px Literata,Georgia,serif';g.fillText('Tarombo',pad,pad+14);
+ g.translate(pad,pad+top);
+ g.strokeStyle='#8FA39B';g.lineWidth=2;g.lineCap='round';
+ const svg=st.querySelector('svg').innerHTML;
+ for(const m of svg.matchAll(/M([\d.]+) ([\d.]+)([HV])([\d.]+)/g)){const x=+m[1],y=+m[2],v=+m[4];g.beginPath();g.moveTo(x,y);if(m[3]==='H')g.lineTo(v,y);else g.lineTo(x,v);g.stroke()}
+ for(const m of svg.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)"/g)){g.beginPath();g.arc(+m[1],+m[2],5,0,7);g.fillStyle='#fff';g.fill();g.stroke()}
+ g.textAlign='center';
+ st.querySelectorAll('.card').forEach(b=>{
+  const p=get(b.dataset.id);if(!p)return;
+  const cx=parseFloat(b.style.left)+CW/2,y=parseFloat(b.style.top);
+  g.globalAlpha=p.status==='pending'?.6:1;
+  g.beginPath();g.arc(cx,y+28,28,0,7);g.fillStyle=p.gender==='P'?'#B4466B':'#3B6EA8';g.fill();
+  g.lineWidth=3;g.strokeStyle='#fff';g.stroke();
+  g.fillStyle='#fff';g.font='700 18px Literata,Georgia,serif';g.textBaseline='middle';g.fillText(ini(p.name),cx,y+29);
+  g.fillStyle='#1B2A25';g.font='700 12px Literata,Georgia,serif';g.textBaseline='top';
+  let ty=y+64;for(const l of wrapText(g,p.name,CW-4)){g.fillText(l,cx,ty);ty+=15}
+  if(years(p)){g.fillStyle='#5C6C66';g.font='11px "Instrument Sans",Arial,sans-serif';g.fillText(years(p),cx,ty+1)}
+  g.globalAlpha=1;
+ });
+ const k=Math.min(1,14000/Math.max(TW,TH));c._pt=[Math.round(TW*k),Math.round(TH*k)];
+ return c;
+}
+async function makePDF(c){
+ const jpg=await new Promise(r=>c.toBlob(r,'image/jpeg',0.95)),bytes=new Uint8Array(await jpg.arrayBuffer());
+ const [w,h]=c._pt,enc=new TextEncoder(),parts=[],off=[];let len=0;
+ const add=x=>{const b=typeof x==='string'?enc.encode(x):x;parts.push(b);len+=b.length};
+ const obj=(n,body)=>{off[n]=len;add(`${n} 0 obj\n${body}\nendobj\n`)};
+ add('%PDF-1.4\n');
+ obj(1,'<</Type/Catalog/Pages 2 0 R>>');
+ obj(2,'<</Type/Pages/Kids[3 0 R]/Count 1>>');
+ obj(3,`<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</Im0 4 0 R>>>>/Contents 5 0 R>>`);
+ off[4]=len;add(`4 0 obj\n<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${bytes.length}>>\nstream\n`);add(bytes);add('\nendstream\nendobj\n');
+ const cs=`q ${w} 0 0 ${h} 0 0 cm /Im0 Do Q`;
+ obj(5,`<</Length ${cs.length}>>\nstream\n${cs}\nendstream`);
+ const xr=len;let x='xref\n0 6\n0000000000 65535 f \n';for(let i=1;i<=5;i++)x+=String(off[i]).padStart(10,'0')+' 00000 n \n';
+ add(x+`trailer\n<</Size 6/Root 1 0 R>>\nstartxref\n${xr}\n%%EOF`);
+ return new Blob(parts,{type:'application/pdf'});
+}
+function saveBlob(b,n){const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=n;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+async function doExport(type){
+ if(!$('#stage').querySelector('.card')){top_('Belum ada data untuk diekspor.');return}
+ top_('Menyiapkan ekspor…');
+ try{
+  await document.fonts.ready;
+  const c=exportCanvas();
+  if(type==='jpg')saveBlob(await new Promise(r=>c.toBlob(r,'image/jpeg',0.95)),'tarombo.jpg');
+  else saveBlob(await makePDF(c),'tarombo.pdf');
+  top_('');
+ }catch(e){top_('Ekspor gagal: '+e.message)}
+}
+$('#ex').onchange=async e=>{const t=e.target.value;e.target.value='';if(t)await doExport(t)};
 function authView(msg){
  document.body.dataset.s='out';
  $('#auth').hidden=false;
- $('#auth').innerHTML=`<h2>Masuk ke Silsilah Keluarga</h2><p class="hint">Akun baru otomatis menjadi anggota. Pengajuan Anda akan diperiksa admin sebelum tampil.</p><label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Kata sandi (minimal 6 karakter)</label><input id="pw" type="password" autocomplete="current-password"><div class="msg" id="aerr">${esc(msg||'')}</div><div class="acts"><button class="pri" id="in">Masuk</button><button id="up">Daftar</button></div>`;
+ $('#auth').innerHTML=`<h2>Masuk ke Tarombo</h2><p class="hint">Akun baru otomatis menjadi anggota. Pengajuan Anda akan diperiksa admin sebelum tampil.</p><label for="em">Email</label><input id="em" type="email" autocomplete="email"><label for="pw">Kata sandi (minimal 6 karakter)</label><div class="pw"><input id="pw" type="password" autocomplete="current-password"><button id="sp" type="button" aria-pressed="false">Tampilkan</button></div><div class="msg" id="aerr">${esc(msg||'')}</div><div class="acts"><button class="pri" id="in">Masuk</button><button id="up">Daftar</button></div>`;
  const cred=()=>({email:$('#em').value.trim(),password:$('#pw').value});
- $('#in').onclick=async()=>{const r=await sb.auth.signInWithPassword(cred());if(r.error)$('#aerr').textContent=r.error.message};
+ const go=async()=>{if(!sb)return;$('#aerr').textContent='';const r=await sb.auth.signInWithPassword(cred());if(r.error)$('#aerr').textContent=r.error.message};
+ $('#in').onclick=go;
+ $('#sp').onclick=()=>{const p=$('#pw'),show=p.type==='password';p.type=show?'text':'password';$('#sp').textContent=show?'Sembunyikan':'Tampilkan';$('#sp').setAttribute('aria-pressed',show)};
+ for(const id of ['em','pw'])$('#'+id).addEventListener('keydown',e=>{if(e.key!=='Enter')return;e.preventDefault();if(id==='em'&&!$('#pw').value)$('#pw').focus();else go()});
  $('#up').onclick=async()=>{const r=await sb.auth.signUp(cred());$('#aerr').textContent=r.error?r.error.message:(r.data.session?'':'Periksa email Anda untuk konfirmasi, lalu masuk.')};
 }
 async function enter(session){
