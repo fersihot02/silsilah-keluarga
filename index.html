@@ -80,6 +80,13 @@ aside .acts:has(#save){position:sticky;bottom:0;background:var(--surface);paddin
 .pw button{position:absolute;right:4px;top:50%;transform:translateY(-50%);border:0;background:none;padding:6px;line-height:0;color:var(--mute)}
 .fab{left:12px;display:flex;flex-wrap:wrap;justify-content:flex-end;gap:6px;align-items:center}
 .fab span{min-width:44px;text-align:center;font-size:13px}.fab select{width:auto}
+main{display:block;height:calc(100vh - 70px);height:calc(100dvh - 70px)}
+#wrap{height:100%}
+#side{position:fixed;top:0;right:0;bottom:0;width:320px;max-width:92vw;z-index:30;background:var(--surface);border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(0,0,0,.25);padding:14px;overflow:auto;transform:translateX(105%);visibility:hidden;transition:transform .2s,visibility .2s}
+body.pan #side{transform:none;visibility:visible}
+#side h2{padding-right:34px}
+.x{position:absolute;top:8px;right:8px;padding:4px 9px;z-index:1}
+@media (max-width:820px){main{height:calc(100vh - 118px);height:calc(100dvh - 118px)}#side{top:auto;left:0;right:0;bottom:0;width:auto;max-width:none;max-height:75vh;border-left:0;border-top:1px solid var(--line);border-radius:14px 14px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.25);transform:translateY(105%);padding-bottom:calc(14px + env(safe-area-inset-bottom,0px))}}
 </style>
 </head>
 <body data-s="out">
@@ -87,7 +94,7 @@ aside .acts:has(#save){position:sticky;bottom:0;background:var(--surface);paddin
 <div style="flex:1 1 220px"><h1>Tarombo</h1><div class="sub" id="stat"></div></div>
 <div class="tools">
 <button id="zo" aria-label="Perkecil">−</button><button id="zi" aria-label="Perbesar">+</button>
-<span class="sub" id="who"></span><button class="pri" id="add">Tambah orang</button><button id="out" hidden>Keluar</button>
+<span class="sub" id="who"></span><button id="pv" hidden>Verifikasi</button><button class="pri" id="add">Tambah orang</button><button id="out" hidden>Keluar</button>
 </div>
 <div class="msg" id="top" style="flex-basis:100%;margin:0"></div>
 </header>
@@ -97,7 +104,7 @@ aside .acts:has(#save){position:sticky;bottom:0;background:var(--surface);paddin
 <div class="filt"><input id="q" placeholder="Cari nama" aria-label="Cari nama"><select id="fu" aria-label="Generasi ke atas"><option value="0">Ke atas: semua</option><option value="1">Ke atas: 1</option><option value="2">Ke atas: 2</option><option value="3">Ke atas: 3</option><option value="4">Ke atas: 4</option></select><select id="fd" aria-label="Generasi ke bawah"><option value="0">Ke bawah: semua</option><option value="1">Ke bawah: 1</option><option value="2">Ke bawah: 2</option><option value="3">Ke bawah: 3</option></select></div>
 <div class="fab"><button id="zminus" aria-label="Perkecil">−</button><span id="zp">100%</span><button id="zplus" aria-label="Perbesar">+</button><button id="ctr" class="pri">Pusatkan</button><select id="ex" aria-label="Ekspor pohon"><option value="">Ekspor…</option><option value="jpg">Gambar JPG</option><option value="pdf">Dokumen PDF</option></select></div>
 <div id="radial" hidden></div></div>
-<aside id="panel"></aside>
+<aside id="side"><button id="px" class="x" aria-label="Tutup panel">✕</button><div id="panel"></div></aside>
 </main>
 <script>
 const $=s=>document.querySelector(s);
@@ -220,7 +227,7 @@ function renderPanel(){
    $('#c-'+k).onchange=e=>{$('#f-'+k).value=toDMY(e.target.value)};
    $('#f-'+k).addEventListener('input',()=>{const i=toISO($('#f-'+k).value);$('#c-'+k).value=i&&i.length===10?i:''});
   }
-  $('#cancel').onclick=()=>{mode='view';renderPanel()};
+  $('#cancel').onclick=()=>{mode='view';renderPanel();if(!sel)showPanel(false)};
   $('#f-name').focus();
   return;
  }
@@ -241,7 +248,7 @@ function renderPanel(){
  const dl=$('#del');if(dl)dl.onclick=()=>{if(!confirmDel){confirmDel=true;renderPanel();return}removePerson(p.id)};
  const no=$('#no');if(no)no.onclick=()=>{confirmDel=false;renderPanel()};
 }
-function openForm(d){draft=d;mode='form';confirmDel=false;renderPanel()}
+function openForm(d){draft=d;mode='form';confirmDel=false;renderPanel();showPanel(true)}
 async function saveForm(){
  const name=title($('#f-name').value.trim());
  if(!name){$('#err').textContent='Nama wajib diisi.';return}
@@ -268,7 +275,7 @@ async function removePerson(id){
  await sb.from('people').update({spouse:null}).eq('spouse',id);
  const q=await sb.from('people').delete().eq('id',id);
  if(q.error){top_(q.error.message);return}
- sel=null;confirmDel=false;await load();
+ sel=null;confirmDel=false;showPanel(false);await load();
 }
 const ini=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 let up=0,down=0;
@@ -300,13 +307,18 @@ function openRadial(id){
  R.hidden=false;
  R.onclick=e=>{const b=e.target.closest('.it');if(b){closeRadial();it[+b.dataset.i][1]()}else if(!e.target.closest('.ring'))closeRadial()};
 }
-function render(){renderTree();renderPanel()}
-$('#stage').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=c.dataset.id;mode='view';confirmDel=false;render();openRadial(sel)});
+function render(){renderTree();renderPanel();const n=D.people.filter(x=>x.status==='pending').length;$('#pv').hidden=!(isAdmin()&&n);$('#pv').textContent='Verifikasi ('+n+')'}
+$('#stage').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=c.dataset.id;mode='view';confirmDel=false;render();openRadial(sel);showPanel(true)});
 $('#fu').onchange=e=>{up=+e.target.value;renderTree();center()};
 $('#fd').onchange=e=>{down=+e.target.value;renderTree();center()};
 $('#ctr').onclick=center;
 $('#q').addEventListener('change',()=>{const v=$('#q').value.trim().toLowerCase();if(!v)return;const p=D.people.find(x=>x.name.toLowerCase().includes(v));if(!p){top_('Nama tidak ditemukan.');return}top_('');sel=p.id;render();center()});
 $('#add').onclick=()=>openForm({});
+ function showPanel(v){document.body.classList.toggle('pan',v)}
+$('#px').onclick=()=>showPanel(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeRadial();showPanel(false)}});
+$('#pv').onclick=()=>{sel=null;mode='view';confirmDel=false;render();showPanel(true)};
+$('#scroll').addEventListener('click',e=>{if(!e.target.closest('.card'))showPanel(false)});
 function setZoom(z){zoom=Math.min(2.5,Math.max(0.2,z));const st=$('#stage'),W=parseFloat(st.style.width)||0,H=parseFloat(st.style.height)||0;st.style.transform=`scale(${zoom})`;st.style.marginRight=zoom<1?W*(zoom-1)+'px':'0';st.style.marginBottom=zoom<1?H*(zoom-1)+'px':'0';$('#zp').textContent=Math.round(zoom*100)+'%'}
 for(const [id,d] of [['zi',.15],['zplus',.15],['zo',-.15],['zminus',-.15]])$('#'+id).onclick=()=>setZoom(zoom+d);
 $('#scroll').addEventListener('wheel',e=>{if(!e.ctrlKey)return;e.preventDefault();setZoom(zoom*(e.deltaY<0?1.1:0.9))},{passive:false});
