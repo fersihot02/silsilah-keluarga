@@ -100,11 +100,20 @@ body[data-role="viewer"] #radial,body[data-role="viewer"] #side .acts,body[data-
 #tip small{display:block;opacity:.8}#tip[hidden]{display:none}
 .card[draggable="true"]{cursor:grab}
 .lnk{border:0;background:none;color:var(--accent);padding:4px 0;margin-top:6px;text-decoration:underline}
+html,body{height:100%;overflow:hidden}
+body{display:flex;flex-direction:column}
+body[data-s="out"]{overflow:auto}
+#auth{width:min(380px,calc(100% - 32px))}
+main{flex:1;min-height:0;height:auto!important;display:flex}
+#wrap{flex:1;min-width:0;height:auto!important}
+.filt select#tr{max-width:200px}
+.ttl{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.ttl h1{flex:none}.ttl select{width:auto;font-weight:600}
+body[data-s="out"] .ttl select{display:none}
 </style>
 </head>
 <body data-s="out">
 <header>
-<div style="flex:1 1 220px"><h1>Tarombo</h1><div class="sub" id="stat"></div></div>
+<div style="flex:1 1 220px"><div class="ttl"><h1>Tarombo</h1><select id="tr" aria-label="Pilih marga"><option value="">Semua marga</option></select></div><div class="sub" id="stat"></div></div>
 <div class="tools">
 <button id="pv" hidden>Verifikasi</button>
 <button class="pri" id="add">Tambah anggota</button>
@@ -157,13 +166,14 @@ const uw=u=>u.length*CW+(u.length-1)*GAP;
 function build(p,depth,seen){
  seen.add(p.id);
  const u=[p],s=sp(p);
- if(s&&!hasPar(s)&&!seen.has(s.id)){u.push(s);seen.add(s.id)}
- const ids=u.map(x=>x.id);
+  if(s){u.push(s);if(!hasPar(s))seen.add(s.id)}
+ u.sort((a,b)=>(a.gender==='P')-(b.gender==='P'));
+ const bi=u.indexOf(p),ids=u.map(x=>x.id);
  const kids=D.people.filter(c=>!seen.has(c.id)&&(c.parents||[]).some(i=>ids.includes(i))).sort(byOrder);
  const ch=[];
  kids.forEach(c=>{if(!seen.has(c.id))ch.push(build(c,depth+1,seen))});
  const cw=ch.reduce((a,n)=>a+n.w,0)+HG*Math.max(0,ch.length-1);
- return {u,ch,cw,w:Math.max(uw(u),cw),depth};
+ return {u,bi,ch,cw,w:Math.max(uw(u),cw),depth};
 }
 function place(n,left){
  n.cx=left+n.w/2;n.left=n.cx-uw(n.u)/2;
@@ -189,21 +199,21 @@ function drawTree(){
   maxd=Math.max(maxd,n.depth);
   const y=n.depth*(CH+VG);
   n.u.forEach((p,i)=>{
-   const o=sp(p);const extra=o&&!n.u.includes(o)?'<small>♥ '+esc(o.name)+'</small>':'';
+   const extra=i!==n.bi&&(p.parents||[]).length?'<small>↔ garis lain</small>':'';
    cards+=`<button class="card ${p.gender==='P'?'P':'L'}${p.id===sel?' sel':''}${p.status==='pending'?' pend':''}" data-id="${p.id}"${isAdmin()?' draggable="true"':''} style="left:${n.left+i*(CW+GAP)}px;top:${y}px"><span class="av">${esc(ini(p.name))}</span><b>${esc(p.name)}</b><small>${esc(years(p)||'—')}</small>${extra}</button>`;
   });
   if(n.u.length===2)lines+=`<path d="M${n.left+CW/2+28} ${y+28}H${n.left+CW+GAP+CW/2-28}" /><circle cx="${n.left+CW+GAP/2}" cy="${y+28}" r="5" fill="var(--surface)"/>`;
   if(n.ch.length){
    const sy=n.u.length===2?y+28:y+CH,ym=y+CH+VG/2,cy=y+CH+VG;
    lines+=`<path d="M${n.cx} ${sy}V${ym}"/>`;
-   const xs=n.ch.map(c=>c.cx);
+   const xs=n.ch.map(c=>c.left+c.bi*(CW+GAP)+CW/2);
    if(xs.length>1)lines+=`<path d="M${Math.min(...xs)} ${ym}H${Math.max(...xs)}"/>`;
    xs.forEach(cx=>lines+=`<path d="M${cx} ${ym}V${cy}"/>`);
   }
   n.ch.forEach(walk);
  };
  nodes.forEach(walk);
- const W=Math.max(0,x-HG*3),H=(maxd+1)*(CH+VG)-VG;rows=maxd+1;firstGen=nodes.length?Math.min(...nodes.map(n=>GEN[n.u[0].id]||1)):1;
+ const W=Math.max(0,x-HG*3),H=(maxd+1)*(CH+VG)-VG;rows=maxd+1;firstGen=nodes.length?Math.min(...nodes.map(n=>GEN[n.u[n.bi].id]||1)):1;
  st.style.width=W+'px';st.style.height=H+'px';
  st.style.transform=`scale(${zoom})`;st.style.marginRight=zoom<1?(W*(zoom-1))+'px':'0';st.style.marginBottom=zoom<1?(H*(zoom-1))+'px':'0';
  st.innerHTML=`<svg width="${W}" height="${H}" fill="none" stroke="var(--line)" stroke-width="2">${lines}</svg>${cards}`;
@@ -246,7 +256,7 @@ function renderPanel(){
   <label for="f-b">Tanggal lahir</label><div class="dt"><input id="f-b" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" value="${esc(toDMY(draft.birth))}"><input type="date" class="cal" id="c-b" aria-label="Pilih tanggal lahir dari kalender" value="${/^\d{4}-/.test(draft.birth||'')?draft.birth:''}"></div>
   <label for="f-d">Tanggal wafat (kosongkan jika masih hidup)</label><div class="dt"><input id="f-d" inputmode="numeric" placeholder="dd/mm/yyyy" maxlength="10" autocomplete="off" value="${esc(toDMY(draft.death))}"><input type="date" class="cal" id="c-d" aria-label="Pilih tanggal wafat dari kalender" value="${/^\d{4}-/.test(draft.death||'')?draft.death:''}"></div>
   <label for="f-parent">Orang tua (pilih salah satu, pasangannya ikut)</label><select id="f-parent">${popt}</select>
-  <label for="f-ord">Anak nomor <small>· urutan di antara saudara</small></label><input id="f-ord" type="number" min="1" inputmode="numeric" value="${draft.ord==null?'':draft.ord}"><label for="f-spouse">Pasangan</label><select id="f-spouse">${sopt}</select>
+  <label for="f-gen">Generasi ke- <small>· opsional, generasi lain dihitung otomatis</small></label><input id="f-gen" type="number" min="1" inputmode="numeric" value="${draft.gen==null?'':draft.gen}"><label for="f-ord">Anak nomor <small>· urutan di antara saudara</small></label><input id="f-ord" type="number" min="1" inputmode="numeric" value="${draft.ord==null?'':draft.ord}"><label for="f-spouse">Pasangan</label><select id="f-spouse">${sopt}</select>
   <label for="f-note">Catatan</label><input id="f-note" value="${esc(draft.note)}">
   <div class="msg" id="err"></div>
   <div class="acts"><button class="pri" id="save">${isAdmin()?'Simpan':'Kirim pengajuan'}</button><button id="cancel">Batal</button></div>`;
@@ -268,7 +278,7 @@ function renderPanel(){
   $('#add2').onclick=()=>openForm({});return}
  const r=relation(p),s=sp(p),pending=p.status==='pending',mine=p.submitted_by===meId,ad=isAdmin();
  el.innerHTML=`<h2>${esc(p.name)}</h2><div class="sub">${p.gender==='P'?'Perempuan':'Laki-laki'}${dates(p)?' · '+esc(dates(p)):''}${pending?' · menunggu verifikasi':''}</div>
- <ul class="meta">${r.par.length?`<li><strong>Orang tua:</strong> ${r.par.map(esc).join(' & ')}</li>`:''}${s?`<li><strong>Pasangan:</strong> ${esc(s.name)}</li>`:''}${r.kids.length?`<li><strong>Anak:</strong> ${r.kids.map(esc).join(', ')}</li>`:''}${p.note?`<li><strong>Catatan:</strong> ${esc(p.note)}</li>`:''}</ul>
+ <ul class="meta"><li><strong>Generasi:</strong> ke-${GEN[p.id]||'?'}</li>${r.par.length?`<li><strong>Orang tua:</strong> ${r.par.map(esc).join(' & ')}</li>`:''}${s?`<li><strong>Pasangan:</strong> ${esc(s.name)}</li>`:''}${r.kids.length?`<li><strong>Anak:</strong> ${r.kids.map(esc).join(', ')}</li>`:''}${p.note?`<li><strong>Catatan:</strong> ${esc(p.note)}</li>`:''}</ul>
  <div class="acts">${ad&&pending?'<button class="pri" id="ok">Setujui</button>':''}<button class="${ad&&pending?'':'pri'}" id="kid">${ad?'Tambah anak':'Ajukan anak'}</button>${s?'':`<button id="mate">${ad?'Tambah pasangan':'Ajukan pasangan'}</button>`}${ad?'<button id="edit">Ubah</button>':''}${ad||(pending&&mine)?`<button id="del" class="danger">${confirmDel?'Yakin?':(ad&&pending?'Tolak':pending?'Batalkan':'Hapus')}</button>`:''}${confirmDel?'<button id="no">Batal</button>':''}</div><div class="msg" id="err"></div>`;
  $('#kid').onclick=()=>openForm({parent:p.id});
  const m=$('#mate');if(m)m.onclick=()=>openForm({spouse:p.id,gender:p.gender==='P'?'L':'P'});
@@ -277,14 +287,14 @@ function renderPanel(){
  const dl=$('#del');if(dl)dl.onclick=()=>{if(!confirmDel){confirmDel=true;renderPanel();return}removePerson(p.id)};
  const no=$('#no');if(no)no.onclick=()=>{confirmDel=false;renderPanel()};
 }
-function openForm(d){if(d.id){if(d.ord==null)d.ord=(get(d.id)||{}).birth_order}else if(d.parent&&d.ord==null)d.ord=nextOrd(d.parent);draft=d;mode='form';confirmDel=false;renderPanel();showPanel(true)}
+function openForm(d){if(d.id){if(d.ord==null)d.ord=(get(d.id)||{}).birth_order;if(d.gen==null)d.gen=(get(d.id)||{}).gen_no}else if(d.parent&&d.ord==null)d.ord=nextOrd(d.parent);draft=d;mode='form';confirmDel=false;renderPanel();showPanel(true)}
 async function saveForm(){
  const name=title($('#f-name').value.trim());
  if(!name){$('#err').textContent='Nama wajib diisi.';return}
 const bi=toISO($('#f-b').value),di=toISO($('#f-d').value);
  if(bi===null||di===null){$('#err').textContent='Tanggal ditulis dd/mm/yyyy, misalnya 25/12/1958, atau pilih lewat ikon kalender.';return}
  const par=get($('#f-parent').value),ns=$('#f-spouse').value||null,old=draft.id?get(draft.id):null;
- const row={id:draft.id||crypto.randomUUID(),name,gender:$('#f-g').value,birth:bi,death:di,note:title($('#f-note').value.trim()),parents:par?[par.id].concat(sp(par)?[sp(par).id]:[]):[],spouse:ns,birth_order:par?(parseInt($('#f-ord').value)||null):null};
+ const row={id:draft.id||crypto.randomUUID(),name,gender:$('#f-g').value,birth:bi,death:di,note:title($('#f-note').value.trim()),parents:par?[par.id].concat(sp(par)?[sp(par).id]:[]):[],spouse:ns,birth_order:par?(parseInt($('#f-ord').value)||null):null,gen_no:parseInt($('#f-gen').value)||null};
  $('#save').disabled=true;
  let q;
  if(isAdmin()){
@@ -309,7 +319,7 @@ async function removePerson(id){
 }
 const ini=n=>n.trim().split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
 let up=0,down=0;
-function visible(){
+function visible0(){
  const p=sel&&get(sel);if(!p||(!up&&!down))return D.people;
  const S=new Set([p.id]);let f=[p];
  for(let i=0;(!up||i<up)&&f.length;i++){f=f.flatMap(x=>x.parents.map(get).filter(Boolean)).filter(x=>!S.has(x.id));f.forEach(x=>S.add(x.id))}
@@ -337,13 +347,46 @@ function openRadial(id){
  R.hidden=false;
  R.onclick=e=>{const b=e.target.closest('.it');if(b){closeRadial();it[+b.dataset.i][1]()}else if(!e.target.closest('.ring'))closeRadial()};
 }
-function render(){renderTree();renderPanel();const n=D.people.filter(x=>x.status==='pending').length;$('#pv').hidden=!(isAdmin()&&n);$('#pv').textContent='Verifikasi ('+n+')'}
+function render(){fillTrees();renderTree();renderPanel();const n=D.people.filter(x=>x.status==='pending').length;$('#pv').hidden=!(isAdmin()&&n);$('#pv').textContent='Verifikasi ('+n+')'}
 $('#stage').addEventListener('click',e=>{const c=e.target.closest('.card');if(!c)return;sel=c.dataset.id;mode='view';confirmDel=false;render();openRadial(sel);showPanel(true)});
 $('#fu').onchange=e=>{up=+e.target.value;renderTree();center()};
 $('#fd').onchange=e=>{down=+e.target.value;renderTree();center()};
 $('#ctr').onclick=center;
 $('#q').addEventListener('change',()=>{const v=$('#q').value.trim().toLowerCase();if(!v)return;const p=D.people.find(x=>x.name.toLowerCase().includes(v));if(!p){top_('Nama tidak ditemukan.');return}top_('');sel=p.id;render();center()});
 $('#add').onclick=()=>openForm({});
+ let treeRoot='';
+function treeRoots(){return D.people.filter(p=>{if(hasPar(p))return false;const o=sp(p);if(o&&hasPar(o))return false;if(o&&D.people.indexOf(o)<D.people.indexOf(p))return false;return true})}
+function fillTrees0(){
+ const R=treeRoots();if(treeRoot&&!R.some(r=>r.id===treeRoot))treeRoot='';
+ $('#tr').innerHTML='<option value="">Semua pohon</option>'+R.map(r=>`<option value="${r.id}"${r.id===treeRoot?' selected':''}>Pohon ${esc(r.name)}${sp(r)?' & '+esc(sp(r).name):''}</option>`).join('');
+}
+function rootSet(){
+ const r=get(treeRoot),S=new Set();if(!r)return null;
+ S.add(r.id);if(sp(r))S.add(sp(r).id);
+ for(let ch=true;ch;){ch=false;D.people.forEach(c=>{if(!S.has(c.id)&&(c.parents||[]).some(i=>S.has(i))){S.add(c.id);ch=true}})}
+ D.people.forEach(x=>{if(S.has(x.id)){const o=sp(x);if(o)S.add(o.id)}});
+ return S;
+}
+function visible(){const v=visible0(),R=treeRoot?rootSet():null;return R?v.filter(x=>R.has(x.id)):v}
+$('#tr').onchange=e=>{treeRoot=e.target.value;renderTree()};
+ function margaOf(r){const o=sp(r),m=(o&&o.gender==='L'&&r.gender!=='L')?o:r;return m.name.trim().split(/\s+/).pop()}
+function fillTrees(){
+ const R=treeRoots();if(treeRoot&&!R.some(r=>r.id===treeRoot))treeRoot='';
+ const L=R.map(margaOf),dup=x=>L.filter(y=>y===x).length>1;
+ $('#tr').innerHTML='<option value="">Semua marga</option>'+R.map((r,i)=>`<option value="${r.id}"${r.id===treeRoot?' selected':''}>Marga ${esc(L[i])}${dup(L[i])?' ('+esc(r.name)+')':''}</option>`).join('');
+}
+
+function genMap(P){
+ const m={},by=Object.fromEntries(P.map(p=>[p.id,p])),q=[];
+ P.forEach(p=>{if(p.gen_no){m[p.id]=p.gen_no;q.push(p)}});
+ while(q.length){const p=q.shift(),v=m[p.id],nb=[];
+  (p.parents||[]).forEach(i=>{if(by[i])nb.push([by[i],v-1])});
+  P.forEach(c=>{if((c.parents||[]).includes(p.id))nb.push([c,v+1])});
+  const o=(p.spouse&&by[p.spouse])||P.find(x=>x.spouse===p.id);if(o)nb.push([o,v]);
+  nb.forEach(([x,g])=>{if(m[x.id]==null){m[x.id]=g;q.push(x)}})}
+ const b=genBase(P);P.forEach(p=>{if(m[p.id]==null)m[p.id]=b[p.id]});
+ return m;
+}
  $('#who').onclick=e=>{e.stopPropagation();const m=$('#umenu');m.hidden=!m.hidden;$('#who').setAttribute('aria-expanded',!m.hidden)};
 document.addEventListener('click',()=>{$('#umenu').hidden=true;$('#who').setAttribute('aria-expanded','false')});
 $('#im').onclick=()=>{mode='import';IMP=null;renderPanel();showPanel(true)};
@@ -369,7 +412,7 @@ $('#stage').addEventListener('drop',e=>{const c=e.target.closest('.card');if(!c|
 $('#stage').addEventListener('dragend',()=>{dragId=null});
 
 let GEN={},rows=0,firstGen=1;
-function genMap(P){const m={},by=Object.fromEntries(P.map(p=>[p.id,p]));
+function genBase(P){const m={},by=Object.fromEntries(P.map(p=>[p.id,p]));
  const g=(p,d)=>{if(m[p.id])return m[p.id];if(d>60)return 1;const par=(p.parents||[]).map(i=>by[i]).filter(Boolean);let v;
   if(par.length)v=1+Math.max(...par.map(x=>g(x,d+1)));
   else{const o=(p.spouse&&by[p.spouse])||P.find(x=>x.spouse===p.id);v=o&&(o.parents||[]).some(i=>by[i])?g(o,d+1):1}
